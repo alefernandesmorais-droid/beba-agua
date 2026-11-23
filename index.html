@@ -1360,6 +1360,8 @@ main.pet-on>*:not(.petsel):not(.petpanel){display:none!important}
 .pt-setrow{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:14px;padding:6px 10px;margin:4px 0;font:inherit;cursor:pointer;min-height:46px}.pt-setrow b{flex:1;text-align:left}.pt-setrow small{color:var(--muted)}
 .pt-hw{display:flex;flex-direction:column;gap:6px}.pt-hwr{display:flex;align-items:center;gap:8px}.pt-hwr b{font-size:.85rem;display:block;color:inherit}.pt-hwr small{font-size:.72rem;color:inherit;opacity:.85}.pt-hwr .pt-ph.xs{border-color:transparent}
 #nav-pets{order:7}
+.nav button .pn{font-style:normal;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nav-pets{min-width:0}
 #tab-pets .span{grid-column:1/-1}
 @media (min-width:1000px){#tab-pets{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);column-gap:28px;align-items:start}#tab-pets .colL{display:block;position:sticky;top:16px}#tab-pets .colR{display:block}#tab-pets .colR>*:first-child{margin-top:0}}
 @media (max-width:999px){#tab-pets .colL,#tab-pets .colR{display:block}}
@@ -1421,6 +1423,7 @@ main.pet-on>*:not(.petsel):not(.petpanel){display:none!important}
 #mWeight input,#mWeight select{font-family:inherit}
 #mWeight input:focus,#mWeight select:focus{outline:1.5px solid var(--accent);outline-offset:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
 #mWeight .hint{font-size:.72rem!important}
+.pt-heroc .row .pt-b{padding:10px 8px;white-space:nowrap;font-size:.86rem}
 </style>
 <style id="palStyle">
 
@@ -1798,7 +1801,7 @@ main.pet-on>*:not(.petsel):not(.petpanel){display:none!important}
     <button type="button" id="btnTour"></button>
     <p class="note"><b>Zelar</b> · <i>Cuidar de você, todo dia.</i></p>
     <p class="note" style="font-weight:600">Informativo: não substitui seu médico.</p>
-    <p class="note">Gratuito e sem anúncios. Versão 68.</p>
+    <p class="note">Gratuito e sem anúncios. Versão 70.</p>
   </footer>
 </div>
 
@@ -3243,7 +3246,7 @@ function cHero(p){
   else lines.push(L3('Informe o nascimento para ver a idade', 'Indica el nacimiento para ver la edad', 'Add a birth date to see the age'));
   if(kg !== null) lines.push('⚖️ ' + String(kg).replace('.', LANG === 'en' ? '.' : ',') + ' kg' + (p.sp === 'dog' ? ' · ' + L3('porte ', 'tamaño ', 'size ') + porteTxt(pPorte(p)) : ''));
   var h = '<section class="card pt-card pt-heroc"><div class="pt-hero">' + petPh(p) + '<div class="pt-hi"><h2>' + esc(p.name) + '</h2>' + lines.map(function(l){ return '<div class="pt-ln">' + l + '</div>'; }).join('') + '</div></div>';
-  h += '<div class="row" style="margin-top:12px">' + pbtn('edit', p.id, '✏️ ' + L3('Editar ficha', 'Editar ficha', 'Edit profile')) + pbtn('share', p.id, '📋 ' + L3('Carteirinha', 'Carnet', 'Pet card')) + '</div></section>';
+  h += '<div class="row" style="margin-top:12px">' + pbtn('edit', p.id, '✏️ ' + L3('Editar ficha', 'Editar ficha', 'Edit profile')) + pbtn('share', p.id, '📄 ' + L3('Carteirinha PDF', 'Carnet PDF', 'Pet card PDF')) + '</div></section>';
   return h;
 }
 function cWater(p){
@@ -3571,6 +3574,197 @@ function petFormSym(p, id){
     check: function(v){ return pDate(v.d) ? '' : L3('Informe a data.', 'Indica la fecha.', 'Enter the date.'); },
     onSave: function(v){ if(cur) p.sym = p.sym.filter(function(x){ return x.id !== cur.id; }); p.sym.push({id: cur ? cur.id : pId(), d: v.d, k: v.k, txt: v.txt}); p.sym.sort(function(a, b){ return a.d < b.d ? -1 : 1; }); }});
 }
+/* ===== v69: carteirinha do pet em PDF (mesmo estilo do relatório de diabetes) ===== */
+function petTabName(){ return (pets.length === 1 && String(pets[0].name || '').trim()) ? String(pets[0].name).trim() : 'Pets'; }
+function petNavSync(){
+  var nm = petTabName(), nb = $('nav-pets'), pn = nb && nb.querySelector('.pn');
+  if(pn && pn.getAttribute('data-n') !== nm){ pn.textContent = nm; pn.setAttribute('data-n', nm); }
+  TITLES.pets = '🐾 ' + nm;
+  if(tab === 'pets' && $('pageTitle')) $('pageTitle').textContent = TITLES.pets;
+}
+function petReportPages(p, photo){
+  var PW = 1240, PH = 1754, M = 76, FONT = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', pages = [], cv, g, y, kd = key();
+  function newPage(){ cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH); pages.push(cv); y = M; }
+  function font(size, bold){ return (bold ? '700 ' : '400 ') + size + 'px ' + FONT; }
+  function tx(s, x, yy, size, col, bold, align){ g.font = font(size, bold); g.fillStyle = col || '#0f172a'; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic'; g.fillText(String(s), x, yy); }
+  function fit(s, w, size, bold){ s = String(s); g.font = font(size, bold); if(g.measureText(s).width <= w) return s; while(s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
+  function txf(s, x, yy, size, col, bold, w){ tx(fit(s, w, size, bold), x, yy, size, col, bold); }
+  function shr(s, w, size, bold){ g.font = font(size, bold); while(size > 22 && g.measureText(String(s)).width > w){ size -= 2; g.font = font(size, bold); } return size; }
+  function rpath(x, yy, w, h, r){ g.beginPath(); g.moveTo(x + r, yy); g.arcTo(x + w, yy, x + w, yy + h, r); g.arcTo(x + w, yy + h, x, yy + h, r); g.arcTo(x, yy + h, x, yy, r); g.arcTo(x, yy, x + w, yy, r); g.closePath(); }
+  function rr(x, yy, w, h, r, fill, stroke){ rpath(x, yy, w, h, r); if(fill){ g.fillStyle = fill; g.fill(); } if(stroke){ g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); } }
+  function room(h){ if(y + h > PH - 140) newPage(); }
+  function head(){
+    g.fillStyle = '#b45309'; g.fillRect(0, 0, PW, 150);
+    tx(L3('Carteirinha de saúde do pet', 'Carnet de salud de la mascota', 'Pet health card'), M, 76, 48, '#fff', true);
+    tx(L3('Gerado pelo app Zelar · registro feito pelo tutor', 'Generado por la app Zelar · registro hecho por el tutor', 'Created by the Zelar app · self-reported by the owner'), M, 118, 24, '#ffedd5');
+    y = 190;
+  }
+  function foot(i, n){
+    g = pages[i].getContext('2d');
+    g.fillStyle = '#e2e8f0'; g.fillRect(M, PH - 110, PW - 2 * M, 2);
+    txf(L3('Informativo; não substitui o veterinário. O app não indica doses de remédios.', 'Informativo; no sustituye al veterinario. La app no indica dosis de medicamentos.', 'Informational; does not replace your vet. The app does not suggest medication doses.'), M, PH - 70, 19, '#64748b', false, PW - 2 * M - 120);
+    tx((i + 1) + ' / ' + n, PW - M, PH - 70, 19, '#64748b', false, 'right');
+  }
+  function sec(t, hint){
+    room(hint ? 190 : 160); y += 34; tx(t, M, y, 28, '#0f172a', true); y += 12;
+    if(hint){ y += 24; txf(hint, M, y, 19, '#64748b', false, PW - 2 * M); y += 6; }
+    y += 14;
+  }
+  function note(s){ room(40); txf(s, M, y + 22, 19, '#64748b', false, PW - 2 * M); y += 36; }
+  function table(cols, rows, empty){
+    if(!rows.length){ room(60); tx(empty, M, y + 28, 22, '#475569'); y += 50; return; }
+    function hd(){ g.fillStyle = '#e2e8f0'; g.fillRect(M, y, PW - 2 * M, 44); cols.forEach(function(c){ tx(c[1], M + c[0], y + 30, 20, '#0f172a', true); }); y += 44; }
+    room(44 + 40 * Math.min(rows.length, 2)); hd();
+    rows.forEach(function(r, i){
+      if(y + 40 > PH - 140){ newPage(); hd(); }
+      if(i % 2){ g.fillStyle = '#f8fafc'; g.fillRect(M, y, PW - 2 * M, 40); }
+      r.forEach(function(c, j){
+        var x = M + cols[j][0], w = (j + 1 < cols.length ? M + cols[j + 1][0] : PW - M) - x - 12;
+        if(typeof c !== 'object') c = {t: c};
+        if(c.sq){ g.fillStyle = c.sq; g.fillRect(x, y + 9, 20, 20); x += 30; w -= 30; }
+        txf(c.t, x, y + 28, 20, c.col || '#0f172a', !!c.b, w);
+      });
+      y += 40;
+    });
+    y += 10;
+  }
+  var SC = {ok: ['#16a34a', '✓'], soon: ['#f59e0b', '▲'], late: ['#e11d48', '▲▲'], none: ['#64748b', '•']};
+  function stc(st, fem){
+    var t = ({ok: L3('Em dia', 'Al día', 'Up to date'), soon: L3('Em breve', 'Pronto', 'Soon'), late: fem ? L3('Atrasada', 'Atrasada', 'Overdue') : L3('Atrasado', 'Atrasado', 'Overdue'), none: L3('Sem registro', 'Sin registro', 'No record')})[st];
+    return {sq: SC[st][0], t: SC[st][1] + ' ' + t, col: '#334155'};
+  }
+  var kg = lastKg(p), lastW = p.wlog.length ? p.wlog[p.wlog.length - 1] : null, ha = humanAge(p), age = ageTxt(p), st = pStage(p);
+
+  newPage(); head();
+  /* identificação */
+  var PS = 250, py = y, tx0 = M + PS + 36;
+  rr(M, py, PS, PS, 30, '#fff', '#e2e8f0');
+  if(photo && photo.width){
+    g.save(); rpath(M, py, PS, PS, 30); g.clip();
+    var cover = !!p.photo, pad = cover ? 0 : 14, bw = PS - 2 * pad, sc = cover ? Math.max(bw / photo.width, bw / photo.height) : Math.min(bw / photo.width, bw / photo.height), dw = photo.width * sc, dh = photo.height * sc;
+    g.fillStyle = '#fff'; g.fillRect(M, py, PS, PS); g.drawImage(photo, M + (PS - dw) / 2, py + (PS - dh) / 2, dw, dh); g.restore();
+    rr(M, py, PS, PS, 30, null, '#e2e8f0');
+  } else { tx(p.sp === 'cat' ? 'GATO' : 'CÃO', M + PS / 2, py + PS / 2 + 10, 34, '#94a3b8', true, 'center'); }
+  txf(p.name, tx0, py + 54, 48, '#0f172a', true, PW - M - tx0);
+  var ky = py + 104;
+  function kv(l, v){ if(v === '' || v === null || v === undefined) return; g.font = font(22, false); var lw = g.measureText(l + '  ').width; tx(l, tx0, ky, 22, '#64748b'); txf(v, tx0 + lw, ky, 23, '#0f172a', true, PW - M - tx0 - lw); ky += 38; }
+  kv(L3('Espécie', 'Especie', 'Species'), spName(p) + (p.breed ? ' · ' + p.breed : ''));
+  kv(L3('Sexo', 'Sexo', 'Sex'), p.sex === 'm' ? L3('Macho', 'Macho', 'Male') : (p.sex === 'f' ? L3('Fêmea', 'Hembra', 'Female') : ''));
+  kv(L3('Nascimento', 'Nacimiento', 'Born'), p.birth ? fD(p.birth) + (age ? ' (' + age + ')' : '') : '');
+  kv(L3('Fase de vida', 'Etapa de vida', 'Life stage'), p.birth ? stageTxt(st) + (ha !== null ? ' · ' + L3('≈ ' + ha + ' anos humanos', '≈ ' + ha + ' años humanos', '≈ ' + ha + ' human years') : '') : '');
+  kv(L3('Peso atual', 'Peso actual', 'Current weight'), kg !== null ? kg.toLocaleString(LOC) + ' kg' + (p.sp === 'dog' ? ' · ' + L3('porte ', 'tamaño ', 'size ') + porteTxt(pPorte(p)) : '') + (lastW ? ' · ' + fD(lastW.d) : '') : '');
+  kv(L3('Castrado', 'Castrado', 'Neutered'), p.neut ? L3('Sim', 'Sí', 'Yes') : L3('Não', 'No', 'No'));
+  kv(L3('Vive', 'Vive', 'Lives'), p.rua ? L3('Com acesso à rua', 'Con acceso a la calle', 'With outdoor access') : L3('Dentro de casa', 'Dentro de casa', 'Indoors'));
+  kv('Microchip', p.chip);
+  kv(L3('Alergias', 'Alergias', 'Allergies'), p.allergy);
+  kv(L3('Veterinário', 'Veterinario', 'Vet'), (p.vet || '') + (p.vet && p.vetTel ? ' · ' : '') + (p.vetTel || ''));
+  y = Math.max(py + PS, ky - 14) + 30;
+
+  /* painel */
+  var vs = VAC[p.sp].map(function(v){ return vacState(p, v); }), okV = vs.filter(function(s){ return s.st === 'ok' || s.st === 'soon'; }).length;
+  function lastCare(c){ var a = p.care[c] || []; return a.length ? fD(a[a.length - 1]) : '—'; }
+  var cells = [[L3('Peso atual', 'Peso actual', 'Current weight'), kg !== null ? kg.toLocaleString(LOC) + ' kg' : '—'], [L3('Idade', 'Edad', 'Age'), age || '—'], [L3('Fase de vida', 'Etapa de vida', 'Life stage'), p.birth ? stageTxt(st) : '—'],
+    [L3('Vacinas em dia', 'Vacunas al día', 'Vaccines up to date'), okV + ' ' + L3('de', 'de', 'of') + ' ' + VAC[p.sp].length], [L3('Último vermífugo', 'Último desparasitante', 'Last dewormer'), lastCare('verm')], [L3('Último antipulgas', 'Última antipulgas', 'Last flea control'), lastCare('pulga')]];
+  var cw = (PW - 2 * M - 40) / 3;
+  room(2 * 128 + 20);
+  cells.forEach(function(c, i){
+    var cx = M + (i % 3) * (cw + 20), cy = y + Math.floor(i / 3) * 128;
+    rr(cx, cy, cw, 110, 18, '#f1f5f9'); txf(c[0], cx + 24, cy + 38, 21, '#475569', false, cw - 40);
+    var fs = shr(c[1], cw - 48, 40, true); tx(c[1], cx + 24, cy + 84, fs, '#0f172a', true);
+  });
+  y += 2 * 128 + 6;
+
+  /* vacinas */
+  sec(L3('Vacinas', 'Vacunas', 'Vaccines'), L3('Situação de cada vacina do calendário de referência (WSAVA).', 'Situación de cada vacuna del calendario de referencia (WSAVA).', 'Status of each vaccine in the reference schedule (WSAVA).'));
+  var vr = [];
+  VAC[p.sp].forEach(function(v){
+    var s = vacState(p, v), stt = s.st === 'none' ? (v.req ? 'late' : 'none') : s.st;
+    vr.push([{t: L3.apply(null, v.n) + (v.req ? ' *' : ''), b: true}, s.last ? fD(s.last) : '—', s.next ? fD(s.next) : (s.first ? L3('a partir de ', 'desde ', 'from ') + fD(s.first) : '—'), stc(stt, true)]);
+  });
+  table([[14, L3('Vacina', 'Vacuna', 'Vaccine')], [470, L3('Última dose', 'Última dosis', 'Last dose')], [650, L3('Próxima dose', 'Próxima dosis', 'Next dose')], [880, L3('Situação', 'Situación', 'Status')]], vr, '');
+  note(L3('* Vacina obrigatória por lei. O veterinário define o protocolo do animal.', '* Vacuna obligatoria por ley. El veterinario define el protocolo del animal.', '* Required by law. Your vet sets the protocol for your pet.'));
+  var vh = p.vac.slice().reverse().slice(0, 40).map(function(v){ return [fD(v.d), {t: vacName(v), b: true}, v.n ? fD(v.n) : '—', v.note || '']; });
+  if(vh.length){
+    sec(L3('Histórico de aplicações', 'Historial de aplicaciones', 'Vaccination history'));
+    table([[14, L3('Data', 'Fecha', 'Date')], [170, L3('Vacina', 'Vacuna', 'Vaccine')], [650, L3('Próxima dose', 'Próxima dosis', 'Next dose')], [880, L3('Anotação', 'Nota', 'Note')]], vh, '');
+  }
+
+  /* prevenção */
+  sec(L3('Higiene e prevenção', 'Higiene y prevención', 'Grooming and prevention'), L3('Datas informadas pelo tutor. A frequência é uma referência.', 'Fechas informadas por el tutor. La frecuencia es una referencia.', 'Dates entered by the owner. Frequency is a reference.'));
+  var cr = ['verm', 'pulga', 'banho', 'unha', 'ouvido', 'dente', 'escova'].map(function(c){
+    var i = careInfo(p, c), nm = {t: careName(c), b: true};
+    if(i.st === 'none') return [nm, '—', '—', stc('none')];
+    return [nm, fD(i.last), i.next ? fD(i.next) : '—', i.ev ? stc(i.st) : {sq: '#64748b', t: '• ' + L3('Sem frequência fixa', 'Sin frecuencia fija', 'No fixed schedule'), col: '#334155'}];
+  });
+  table([[14, L3('Cuidado', 'Cuidado', 'Care')], [470, L3('Último', 'Último', 'Last')], [650, L3('Próximo', 'Próximo', 'Next')], [880, L3('Situação', 'Situación', 'Status')]], cr, '');
+
+  /* remédios */
+  sec(L3('Remédios', 'Medicamentos', 'Medication'), L3('O app só registra os horários. Dose e produto são os receitados pelo veterinário.', 'La app solo registra los horarios. Dosis y producto son los recetados por el veterinario.', 'The app only tracks times. Dose and product are the ones your vet prescribed.'));
+  var ms = p.meds.slice().sort(function(a, b){ return ((a.end && a.end < kd) ? 1 : 0) - ((b.end && b.end < kd) ? 1 : 0); });
+  var mr = ms.map(function(m){
+    var ended = m.end && m.end < kd, per = (m.start ? fD(m.start) : '') + (m.end ? ' → ' + fD(m.end) : '');
+    return [{t: m.name, b: true}, m.times.join(', '), (per || L3('em uso', 'en uso', 'in use')) + (ended ? ' (' + L3('encerrado', 'finalizado', 'ended') + ')' : ''), m.note || ''];
+  });
+  table([[14, L3('Remédio', 'Medicamento', 'Medication')], [350, L3('Horários', 'Horarios', 'Times')], [530, L3('Período', 'Período', 'Period')], [900, L3('Observação', 'Observación', 'Note')]], mr, L3('Nenhum remédio cadastrado.', 'Ningún medicamento registrado.', 'No medication added.'));
+
+  /* peso */
+  sec(L3('Peso e condição corporal', 'Peso y condición corporal', 'Weight and body condition'));
+  var W = p.wlog.slice(-24);
+  if(W.length >= 2){
+    room(520);
+    var CH = 360, CW = PW - 2 * M - 90, cx0 = M + 90, cy0 = y + 10;
+    var mn = Math.min.apply(null, W.map(function(x){ return x.kg; })), mx = Math.max.apply(null, W.map(function(x){ return x.kg; })), span = (mx - mn) || 1, lo = mn - span * 0.15 - 0.2, hi = mx + span * 0.15 + 0.2;
+    var t0 = dNoon(W[0].d).getTime(), t1 = dNoon(W[W.length - 1].d).getTime(); if(t1 === t0) t1 = t0 + 1;
+    var X = function(t){ return cx0 + 16 + (t - t0) / (t1 - t0) * (CW - 32); }, Y = function(v){ return cy0 + (hi - v) / (hi - lo) * CH; };
+    g.fillStyle = 'rgba(180,83,9,.06)'; g.fillRect(cx0, cy0, CW, CH);
+    g.setLineDash([6, 8]); g.strokeStyle = '#94a3b8'; g.lineWidth = 1.5;
+    for(var gi = 0; gi <= 3; gi++){ var gv = lo + (hi - lo) * gi / 3; g.beginPath(); g.moveTo(cx0, Y(gv)); g.lineTo(cx0 + CW, Y(gv)); g.stroke(); tx((Math.round(gv * 10) / 10).toLocaleString(LOC), cx0 - 12, Y(gv) + 7, 20, '#475569', false, 'right'); }
+    g.setLineDash([]);
+    g.beginPath(); W.forEach(function(x, i){ var px2 = X(dNoon(x.d).getTime()); if(i) g.lineTo(px2, Y(x.kg)); else g.moveTo(px2, Y(x.kg)); }); g.strokeStyle = 'rgba(180,83,9,.7)'; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke();
+    W.forEach(function(x){ g.beginPath(); g.arc(X(dNoon(x.d).getTime()), Y(x.kg), 8, 0, Math.PI * 2); g.fillStyle = '#b45309'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); });
+    tx(fD(W[0].d), cx0, cy0 + CH + 36, 20, '#475569'); tx(fD(W[W.length - 1].d), cx0 + CW, cy0 + CH + 36, 20, '#475569', false, 'right');
+    tx('kg', M, cy0 + 8, 20, '#475569');
+    y = cy0 + CH + 70;
+  } else if(W.length === 1){ note(L3('Com pelo menos 2 pesagens o gráfico aparece aqui.', 'Con al menos 2 pesajes el gráfico aparece aquí.', 'With at least 2 weigh-ins the chart appears here.')); }
+  var wr = p.wlog.slice().reverse().slice(0, 8).map(function(x){ return [fD(x.d), {t: x.kg.toLocaleString(LOC) + ' kg', b: true}, x.ecc ? x.ecc + '/9 · ' + eccName(x.ecc) : '—']; });
+  table([[14, L3('Data', 'Fecha', 'Date')], [220, L3('Peso', 'Peso', 'Weight')], [440, L3('Condição corporal (ECC 1 a 9)', 'Condición corporal (ECC 1 a 9)', 'Body condition (BCS 1 to 9)')]], wr, L3('Nenhum peso registrado.', 'Ningún peso registrado.', 'No weight logged.'));
+
+  /* consultas */
+  sec(L3('Consultas', 'Consultas', 'Vet visits'));
+  var vr2 = p.visits.slice().reverse().slice(0, 12).map(function(v){ return [fD(v.d), {t: L3.apply(null, VT[v.type] || VT.outro), b: true}, v.note || '', v.next ? fD(v.next) : '—']; });
+  table([[14, L3('Data', 'Fecha', 'Date')], [170, L3('Tipo', 'Tipo', 'Type')], [400, L3('Anotações', 'Notas', 'Notes')], [980, L3('Retorno', 'Retorno', 'Follow-up')]], vr2, L3('Nenhuma consulta registrada.', 'Ninguna consulta registrada.', 'No visits logged.'));
+
+  /* sintomas */
+  if(p.sym.length){
+    sec(L3('Diário de sintomas', 'Diario de síntomas', 'Symptom diary'), L3('Anotações do tutor para mostrar ao veterinário. Não é diagnóstico.', 'Notas del tutor para mostrar al veterinario. No es un diagnóstico.', 'Owner notes to show your vet. Not a diagnosis.'));
+    var sr = p.sym.slice().reverse().slice(0, 12).map(function(s){ return [fD(s.d), {t: L3.apply(null, SYM[s.k] || SYM.outro), b: true}, s.txt || '']; });
+    table([[14, L3('Data', 'Fecha', 'Date')], [170, L3('Sintoma', 'Síntoma', 'Symptom')], [440, L3('Detalhes', 'Detalles', 'Details')]], sr, '');
+  }
+  var n = pages.length; pages.forEach(function(_, i){ foot(i, n); });
+  return pages;
+}
+function petCardPdf(p){
+  petForm({title: L3('Carteirinha de ', 'Carnet de ', 'Pet card · ') + p.name, fields: [{id: 'pc', type: 'html', html: function(){ return '<p class="hint" id="pcMsg" style="margin:0 0 10px">' + L3('Gerando o PDF…', 'Generando el PDF…', 'Creating the PDF…') + '</p><div id="pcOut"></div>'; }}], onSave: function(){}});
+  $('pxSave').hidden = true;
+  var src = petImgSrc(p), im = new Image(), done = false;
+  function go(img){
+    if(done) return; done = true;
+    setTimeout(function(){
+      var out = $('pcOut'), msg = $('pcMsg'); if(!out) return;
+      try{
+        var blob = dmPdfBlob(petReportPages(p, img)), slug = String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pet', fn = 'carteirinha-' + slug + '-' + key() + '.pdf', url = URL.createObjectURL(blob);
+        var file = window.File ? new File([blob], fn, {type: 'application/pdf'}) : null, canShare = !!(file && navigator.canShare && navigator.canShare({files: [file]}));
+        msg.textContent = L3('Pronto! A carteirinha de ' + p.name + ' está em PDF.', '¡Listo! El carnet de ' + p.name + ' está en PDF.', 'Done! ' + p.name + '’s pet card is ready as a PDF.');
+        out.innerHTML = '<div class="row" style="margin-top:6px"><a class="btn primary pt-pri" style="text-align:center;text-decoration:none" href="' + url + '" download="' + esc(fn) + '">⬇ ' + L3('Baixar PDF', 'Descargar PDF', 'Download PDF') + '</a>' + (canShare ? '<button type="button" class="btn" id="pcShare">' + L3('Compartilhar', 'Compartir', 'Share') + '</button>' : '') + '</div><button type="button" class="link" id="pcTxt" style="margin-top:12px">📝 ' + L3('Compartilhar como texto', 'Compartir como texto', 'Share as text') + '</button>';
+        if(canShare) $('pcShare').onclick = function(){ try{ navigator.share({files: [file], title: fn}); }catch(e){} };
+        $('pcTxt').onclick = function(){ petShare(p); };
+      }catch(e){ console.error(e); msg.textContent = L3('Não foi possível gerar o PDF neste aparelho.', 'No se pudo generar el PDF en este dispositivo.', 'Could not create the PDF on this device.'); }
+    }, 40);
+  }
+  im.onload = function(){ go(im); }; im.onerror = function(){ go(null); };
+  if(src) im.src = src; else go(null);
+  setTimeout(function(){ go(null); }, 3000);
+}
 function petShare(p){
   var tx = petCardText(p);
   if(navigator.share){ try{ navigator.share({title: p.name, text: tx}).catch(function(){}); return; }catch(e){} }
@@ -3587,7 +3781,7 @@ function petAct(el){
   if(a === 'add'){ close('mWeight'); petFormPet(null); return; }
   if(!p) return;
   if(a === 'edit'){ close('mWeight'); petFormPet(p); return; }
-  if(a === 'share'){ petShare(p); return; }
+  if(a === 'share'){ petCardPdf(p); return; }
   if(a === 'water'){ (p.water[k] = p.water[k] || []).push(+v); }
   else if(a === 'walk'){ (p.walk[k] = p.walk[k] || []).push({m: +v, t: nowT()}); }
   else if(a === 'waterc'){ petFormQty(p, 'water'); return; }
@@ -3653,11 +3847,11 @@ function petHomeInner(){
   return '<div class="pt-hw">' + pets.slice(0, 3).map(function(p){ var wg = waterGoal(p), wk = walkGoal(p); return '<div class="pt-hwr">' + petPh(p, 'xs') + '<div><b>' + esc(p.name) + '</b><small>💧 ' + (wg ? pct(pWater(p), wg) + '%' : '—') + ' · ' + (p.sp === 'cat' ? '🎾 ' : '🦮 ') + pWalk(p) + ' min</small></div></div>'; }).join('') + '</div>' + (petBadgeN() ? '<div class="hm-s">' + L3(petBadgeN() + ' aviso(s) de cuidado', petBadgeN() + ' aviso(s) de cuidado', petBadgeN() + ' care alert(s)') + '</div>' : '<div class="hm-s">' + L3('Tudo em dia', 'Todo al día', 'All up to date') + '</div>');
 }
 function petRenderAll(){
-  var on = petsOn(), nb = $('nav-pets'), bd = $('petBd');
+  var on = petsOn(), nb = $('nav-pets');
   if(!petById(petCurId)) petCurId = pets.length ? pets[0].id : null;
   if(petSel !== 'me' && !petById(petSel)) petSel = 'me';
   if(nb) nb.hidden = !on;
-  if(bd){ var n = on ? petBadgeN() : 0; bd.hidden = !n; bd.textContent = n; }
+  petNavSync();
   if(tab === 'pets') $('tab-pets').innerHTML = petTabHTML();
   petSelRender(); petBodiesRender(); petSetRender();
   document.body.classList.toggle('has-pets', on);
@@ -3666,7 +3860,7 @@ function petDomInit(){
   var main = document.createElement('main'); main.id = 'tab-pets'; main.hidden = true;
   var ref = $('tab-dm'); ref.parentNode.insertBefore(main, ref.nextSibling);
   var nb = document.createElement('button'); nb.type = 'button'; nb.id = 'nav-pets'; nb.setAttribute('data-tab', 'pets'); nb.hidden = true;
-  nb.innerHTML = '<span>🐾</span>Pets<b class="bd" id="petBd" hidden></b>';
+  nb.innerHTML = '<span>🐾</span><i class="pn" data-n="Pets">Pets</i>';
   var nd = $('nav-dm'); nd.parentNode.insertBefore(nb, nd.nextSibling);
   var ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'mPetX';
   ov.innerHTML = '<div class="modal"><h3 id="pxT"></h3><div id="pxB"></div><p class="hint" id="pxErr" style="color:#c0392b;margin:8px 0 0"></p><div class="row"><button class="btn" id="pxCancel" type="button">' + L3('Fechar', 'Cerrar', 'Close') + '</button><button class="btn" id="pxDel" type="button" hidden>🗑️</button><button class="btn pt-pri" id="pxSave" type="button">' + L3('Salvar', 'Guardar', 'Save') + '</button></div></div>';
@@ -6076,7 +6270,7 @@ var WDEF = {
   ex: {n: 'Exercício', e: '💪', go: 'ex', hc: '--c-ex'},
   comida: {n: 'Comida', e: '🍎', go: 'comida', hc: '--c-food'},
   corpo: {n: 'Corpo', e: '🧍', go: 'corpo', hc: '--c-corpo'},
-  pet: {n: 'Pets', e: '🐾', go: 'pets', hc: '--c-pets'},
+  pet: {get n(){ return petTabName(); }, e: '🐾', go: 'pets', hc: '--c-pets'},
   semana: {n: 'Sua semana', e: '📈', cls: 'w-ind'},
   resumo: {n: 'Resumo da semana', e: '📊', cls: 'w-ind'},
   desafio: {n: 'Desafios e conquistas', e: '🏅', cls: 'w-ind'},
